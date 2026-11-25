@@ -1,0 +1,46 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/theme.json",
+	"version": 3,
+	"settings": {
+		"color": {
+			"defaultPalette": false,
+			"palette": [
+				{ "slug": "primary", "name": "Primary", "color": "#2f6f5e" },
+				{ "slug": "primary-dark", "name": "Primary dark", "color": "#1f4a3f" },
+				{ "slug": "accent2", "name": "Accent 2", "color": "#d98324" },
+				{ "slug": "base", "name": "Base", "color": "#ffffff" }
+			]
+		},
+		"typography": {
+			"defaultFontSizes": false,
+			"fontSizes": [
+				{ "slug": "sm", "name": "Small", "size": "0.875rem" },
+				{ "slug": "lg", "name": "Large", "size": "1.25rem" },
+				{ "slug": "2xl", "name": "2XL", "size": "2.5rem" }
+			],
+			"fontFamilies": [
+				{ "slug": "body", "name": "Body", "fontFamily": "Inter, sans-serif" }
+			]
+		},
+		"spacing": {
+			"defaultSpacingSizes": false,
+			"spacingScale": { "operator": "*", "increment": 1.5, "steps": 5, "mediumStep": 1.5, "unit": "rem" },
+			"spacingSizes": [
+				{ "slug": "gutter", "name": "Gutter", "size": "clamp(1rem, 4vw, 2rem)" }
+			]
+		},
+		"custom": {
+			"breakpoint": { "sm": "600px", "md": "782px", "lg": "992px", "xl": "1280px" },
+			"container": { "c-sm": "480px", "c-md": "720px", "c-lg": "960px" },
+			"lineHeight": { "body": 1.6, "heading": 1.15 },
+			"headerHeight": "72px"
+		},
+		"blocks": {
+			"core/button": {
+				"color": {
+					"palette": [ { "slug": "button-only", "name": "Button only", "color": "#123456" } ]
+				}
+			}
+		}
+	}
+}

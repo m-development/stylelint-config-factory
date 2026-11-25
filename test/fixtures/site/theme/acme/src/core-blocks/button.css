@@ -1,0 +1,36 @@
+/* Fails the config: one problem per rule in the standard's lint table. */
+.wp-block-button__link {
+	color: #fff;
+	background-color: red;
+	border-color: var(--wp--preset--color--primery);
+	font-size: 1rem;
+	padding: 12px var(--wp--preset--spacing--40);
+}
+
+@media (min-width: 992px) {
+
+	.wp-block-button__link {
+		padding: 0;
+	}
+}
+
+@media (--lgg) {
+
+	.wp-block-button__link {
+		margin: auto;
+	}
+}
+
+@container (width >= 720px) {
+
+	.wp-block-button__link {
+		display: block;
+	}
+}
+
+@container buttons (width >= 700px) {
+
+	.wp-block-button__link {
+		display: flex;
+	}
+}

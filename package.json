@@ -1,0 +1,51 @@
+{
+  "name": "stylelint-config-factory",
+  "version": "1.0.0-rc1",
+  "description": "Site Factory Stylelint config: WordPress conventions plus rules that check CSS against the site's theme.json (presets, breakpoints, container sizes).",
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./plugin": "./plugin.js",
+    "./theme-json": "./lib/theme-json.js"
+  },
+  "files": [
+    "index.js",
+    "plugin.js",
+    "rules",
+    "lib",
+    "data",
+    "tools"
+  ],
+  "scripts": {
+    "test": "node --test",
+    "update-core-defaults": "node tools/update-core-defaults.mjs"
+  },
+  "keywords": [
+    "stylelint",
+    "stylelint-config",
+    "stylelint-plugin",
+    "wordpress",
+    "theme.json"
+  ],
+  "license": "GPL-2.0-or-later",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/m-development/stylelint-config-factory.git"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "peerDependencies": {
+    "stylelint": "^17.14.1"
+  },
+  "dependencies": {
+    "@wordpress/stylelint-config": "^27.2.0",
+    "stylelint-declaration-strict-value": "^1.13.0"
+  },
+  "devDependencies": {
+    "browserslist": "^4.29.6",
+    "lightningcss": "^1.33.0",
+    "stylelint": "^17.16.0"
+  }
+}

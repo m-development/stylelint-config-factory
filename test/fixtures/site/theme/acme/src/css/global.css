@@ -1,0 +1,44 @@
+/* Passes the whole config. */
+body {
+	color: var(--wp--preset--color--primary-dark);
+	background-color: var(--wp--preset--color--base);
+	font-family: var(--wp--preset--font-family--body);
+	font-size: var(--wp--preset--font-size--sm);
+	line-height: var(--wp--custom--line-height--body);
+	max-width: var(--wp--style--global--content-size);
+}
+
+.site-header {
+	min-height: var(--wp--custom--header-height);
+	padding: 0 var(--wp--preset--spacing--gutter);
+
+	& a {
+		color: inherit;
+	}
+
+	@media (--lg) {
+		padding: var(--wp--preset--spacing--50) var(--wp--preset--spacing--gutter);
+	}
+}
+
+.news-list {
+	container: news / inline-size;
+	margin: 0 auto;
+}
+
+.news-list__items {
+	display: grid;
+	gap: var(--wp--preset--spacing--30);
+}
+
+.news-list__items--featured {
+	font-size: var(--wp--preset--font-size--2-xl);
+}
+
+@container news (width >= 720px) /* c-md */ {
+
+	.news-list__items {
+		grid-template-columns: repeat(2, 1fr);
+		gap: calc(var(--wp--preset--spacing--30) * 2);
+	}
+}
