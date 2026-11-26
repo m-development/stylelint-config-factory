@@ -31,7 +31,7 @@
 		},
 		"custom": {
 			"breakpoint": { "sm": "600px", "md": "782px", "lg": "992px", "xl": "1280px" },
-			"container": { "c-sm": "480px", "c-md": "720px", "c-lg": "960px" },
+			"container": { "sm": "480px", "md": "720px", "lg": "960px" },
 			"lineHeight": { "body": 1.6, "heading": 1.15 },
 			"headerHeight": "72px"
 		},

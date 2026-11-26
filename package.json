@@ -1,17 +1,22 @@
 {
   "name": "stylelint-config-factory",
-  "version": "1.0.0-rc1",
+  "version": "1.0.0-rc2",
   "description": "Site Factory Stylelint config: WordPress conventions plus rules that check CSS against the site's theme.json (presets, breakpoints, container sizes).",
   "type": "module",
   "main": "index.js",
+  "bin": {
+    "factory-css": "bin/factory-css.mjs"
+  },
   "exports": {
     ".": "./index.js",
     "./plugin": "./plugin.js",
-    "./theme-json": "./lib/theme-json.js"
+    "./theme-json": "./lib/theme-json.js",
+    "./build-css": "./lib/build-css.js"
   },
   "files": [
     "index.js",
     "plugin.js",
+    "bin",
     "rules",
     "lib",
     "data",
@@ -41,11 +46,11 @@
   },
   "dependencies": {
     "@wordpress/stylelint-config": "^27.2.0",
+    "browserslist": "^4.29.6",
+    "lightningcss": "^1.33.0",
     "stylelint-declaration-strict-value": "^1.13.0"
   },
   "devDependencies": {
-    "browserslist": "^4.29.6",
-    "lightningcss": "^1.33.0",
     "stylelint": "^17.16.0"
   }
 }

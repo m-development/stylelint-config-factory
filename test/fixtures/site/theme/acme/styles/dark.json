@@ -1,0 +1,16 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/theme.json",
+	"version": 3,
+	"title": "Dark",
+	"settings": {
+		"color": {
+			"palette": [
+				{ "slug": "primary", "name": "Primary", "color": "#8fd3c1" },
+				{ "slug": "night", "name": "Night", "color": "#0b1512" }
+			]
+		},
+		"custom": {
+			"glow": "0 0 12px"
+		}
+	}
+}

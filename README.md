@@ -5,12 +5,18 @@ The Site Factory's shared Stylelint config for WordPress block themes. It extend
 the CSS against the site's own `theme.json`, so a typo in a preset, a breakpoint name or a container width fails the
 lint instead of failing silently in the browser.
 
-It holds only lint rules and a build script, so it is public: every PC and CI can install it without a token.
+It also ships `factory-css`, the command that builds a site's CSS. It holds only lint rules and that build command, so it is public: every PC and CI can install it without a token.
 
 ## Install
 
 ```
-npm i -D github:m-development/stylelint-config-factory#v1.0.0-rc1 stylelint@^17
+npm i -D "github:m-development/stylelint-config-factory#semver:^1.0.0" stylelint@^17
+```
+
+Until 1.0.0 is tagged, that range matches nothing: install a release candidate by its tag instead.
+
+```
+npm i -D "github:m-development/stylelint-config-factory#v1.0.0-rc2" stylelint@^17
 ```
 
 Needs Node 22+ and Stylelint 17 (the version `@wordpress/stylelint-config` 27 supports).
@@ -29,9 +35,11 @@ Then:
 npx stylelint "theme/**/*.css" "plugins/**/*.css"
 ```
 
-Each CSS file is checked against the nearest `theme.json` above it, so theme CSS needs no setup. CSS that lives
-outside the theme folder (a blocks plugin) has no `theme.json` above it and reports "Cannot check presets: no
-theme.json found" until you point the rules at one:
+Each CSS file is checked against the nearest `theme.json` above it, so theme CSS needs no setup.
+
+**Block CSS uses the `themeJson` option.** A blocks plugin lives outside the theme folder, so its CSS has no
+`theme.json` above it and reports "Cannot check presets: no theme.json found" until you point the rules at the
+theme's:
 
 ```json
 {
@@ -67,9 +75,9 @@ Both live in `settings.custom`, next to the rest of the tokens:
         "xl": "1280px"
       },
       "container": {
-        "c-sm": "480px",
-        "c-md": "720px",
-        "c-lg": "960px"
+        "sm": "480px",
+        "md": "720px",
+        "lg": "960px"
       }
     }
   }
@@ -79,8 +87,13 @@ Both live in `settings.custom`, next to the rest of the tokens:
 - **`breakpoint`**: name → width, as a string with a unit (`px`, `em` or `rem`). The key is the name you write in CSS:
   `"lg"` is used as `@media (--lg)`. The build writes one `@custom-media --<name> (width >= <width>);` per entry, in
   this order.
-- **`container`**: name → width. Only the values are checked: CSS can't use a name in a container query, so you
-  write the number and put the name in a comment.
+- **`container`**: name → width, with the keys `sm`, `md`, `lg`, `xl` (use only what the site needs). Only the
+  values are checked: CSS can't use a name in a container query, so you write the number and put the name in a
+  comment.
+- **No digit runs in names or slugs: `xxl`, not `2xl`.** WordPress splits letters from digits when it writes
+  custom properties, so a font size with the slug `2xl` becomes `--wp--preset--font-size--2-xl` and a breakpoint
+  `2xl` becomes `--wp--custom--breakpoint--2-xl`, while the custom media name stays `--2xl`. One name written three
+  ways is a typo waiting to happen. This applies to every preset slug and every `settings.custom` key.
 
 ```css
 .site-header {
@@ -95,7 +108,7 @@ Both live in `settings.custom`, next to the rest of the tokens:
 	container: news / inline-size;
 }
 
-@container news (width >= 720px) /* c-md */ {
+@container news (width >= 720px) /* md */ {
 
 	.news-list__items {
 		grid-template-columns: repeat(2, 1fr);
@@ -127,7 +140,11 @@ Two changes to the WordPress config:
 A value passes the "raw value" rules when it is a CSS-wide keyword (`inherit`, `unset`, …), `currentcolor` /
 `transparent` for colours, or anything built from a custom property: `var(--wp--preset--color--primary)`,
 `calc(var(--wp--preset--spacing--40) * -1)`, `color-mix(in srgb, var(--wp--preset--color--primary) 60%, transparent)`.
-For a one-off value that has no preset, say why and switch the rule off for that line:
+**A one-off raw value needs a disable comment with a reason**, in this form:
+
+```css
+/* stylelint-disable-next-line <rule> -- <reason> */
+```
 
 ```css
 .hero__title {
@@ -135,6 +152,9 @@ For a one-off value that has no preset, say why and switch the rule off for that
 	font-size: clamp(2.5rem, 1.5rem + 4vw, 5rem);
 }
 ```
+
+The reason is the point: a value that turns up in a second block isn't a one-off, and becomes a preset or a
+`settings.custom` value instead.
 
 ### factory/known-preset
 
@@ -154,6 +174,7 @@ What it resolves:
 - **Slugs the way WordPress writes them.** WordPress kebab-cases every slug and key, and that splits letters from
   digits: font size `2xl` becomes `--wp--preset--font-size--2-xl`, colour `accent2` becomes `…--accent-2`, `h1`
   becomes `…--h-1`. Writing the slug as it appears in theme.json is the usual mistake, and the rule names the fix.
+  Better: keep digit runs out of slugs (`xxl`, not `2xl`).
 - **`settings.custom`**: camelCase keys to kebab-case, `--` between levels: `custom.lineHeight.body` is
   `--wp--custom--line-height--body`.
 - **Core's default presets** (core palette, gradients, font sizes, spacing scale, shadows, aspect ratios) count only
@@ -165,9 +186,12 @@ What it resolves:
 - **`--wp--style--*`** (`--wp--style--global--content-size`, `--wp--style--block-gap`, …) and every other custom
   property are left alone.
 
-Not resolved: presets added by style variations (`styles/*.json`) or by plugins in PHP. Written for theme.json
-version 3 (WordPress 6.6+). Core's defaults come from `data/core-theme.json`, a copy of WordPress's own theme.json;
-refresh it with `npm run update-core-defaults`.
+- **Style variations**: presets and custom values defined in `styles/*.json` next to theme.json count as known
+  (they exist while that variation is active). A variation can't bring back core defaults the theme turned off.
+
+Not resolved: presets added by plugins in PHP. Written for theme.json version 3 (WordPress 6.6+). Core's defaults
+come from `data/core-theme.json`, a copy of WordPress's own theme.json at the tag in `data/core-theme.ref`
+(WordPress 7.1.0); `npm run update-core-defaults -- <tag>` moves it to another version.
 
 ### factory/known-custom-media
 
@@ -185,7 +209,7 @@ queries aren't checked.
 
 ```
 Name the container: "@container <name> (width >= ...)"
-Container width "721px" is not in settings.custom.container (c-sm: 480px, c-md: 720px, c-lg: 960px)
+Container width "721px" is not in settings.custom.container (sm: 480px, md: 720px, lg: 960px)
 ```
 
 ### factory/strict-spacing
@@ -210,33 +234,52 @@ export default {
 };
 ```
 
-## tools/build-css.mjs
+## factory-css: the build
 
-Compiles a theme's CSS with [Lightning CSS](https://lightningcss.dev/) in one Node process. It lives here for the
-validation test and moves to the starter (`scripts/build-css.mjs`) afterwards.
+Installing the config also installs the `factory-css` command, which compiles a site's CSS with
+[Lightning CSS](https://lightningcss.dev/) in one Node process.
 
 ```
-node tools/build-css.mjs <theme folder>
+npx factory-css build <theme folder> [--plugins <plugins folder>]
+npx factory-css dev   <theme folder> [--plugins <plugins folder>]
+```
+
+In a site's `package.json`:
+
+```json
+{
+  "scripts": {
+    "build:css": "factory-css build theme/acme --plugins plugins",
+    "dev:css": "factory-css dev theme/acme --plugins plugins",
+    "lint:css": "stylelint \"theme/**/*.css\" \"plugins/**/*.css\""
+  }
+}
 ```
 
 ```
 custom-media.css: 4 breakpoints
   css/global.css -> assets/build/css/global.css (851 B)
-✓ 1 file compiled in 41 ms
+  plugins/acme-blocks/src/card/style.css -> plugins/acme-blocks/build/card/style.css (93 B)
+✓ 2 files compiled in 41 ms
 ```
 
 1. Reads `settings.custom.breakpoint` from `<theme>/theme.json` and writes `<theme>/src/css/custom-media.css`.
    Nobody edits that file; git-ignore it.
 2. Compiles every `.css` file under `<theme>/src/` to the same path under `<theme>/assets/build/`
-   (`src/core-blocks/button.css` → `assets/build/core-blocks/button.css`): nesting, `@custom-media`, browserslist
-   `defaults` targets, minified.
+   (`src/core-blocks/button.css` → `assets/build/core-blocks/button.css`).
+3. With `--plugins`, compiles every `.css` file under each `<plugins>/<plugin>/src/` to the same path under that
+   plugin's `build/` (`src/card/style.css` → `build/card/style.css`), so block CSS gets the theme's named
+   breakpoints too. If wp-scripts also builds the plugin, run it first: it empties `build/` when it starts.
 
-Every file can use the named breakpoints without importing anything: the script adds the definitions to each file
-as it compiles. An `@media (--name)` that isn't defined stops the build with the file and line, and the script
-exits 1. `@import` is left as written, not inlined.
+Every file gets nesting, `@custom-media`, browserslist `defaults` targets and minifying, and can use the named
+breakpoints without importing anything: the definitions are added to each file as it compiles. An `@media (--name)`
+that isn't defined stops the build with the file and line, and the command exits 1. `@import` is left as written,
+not inlined.
 
-It needs `lightningcss` and `browserslist`, which are dev dependencies of this repo (installing the config in a
-site doesn't pull them in): run it from a clone after `npm install`.
+`dev` builds once, then rebuilds everything whenever theme.json or a source CSS file changes (a full build takes
+tens of milliseconds). It doesn't notice a new plugin folder until it is restarted.
+
+From JavaScript: `import { buildCss, watchCss } from 'stylelint-config-factory/build-css';`
 
 ## Development
 
@@ -246,7 +289,7 @@ npm test
 ```
 
 Tests use `node:test` with a fixture site in `test/fixtures/site`: pass cases, fail cases and a one-character typo
-for each rule, the whole config against the fixture, and the build script.
+for each rule, the whole config against the fixture, and the build command (including watch mode).
 
 ## Licence
 

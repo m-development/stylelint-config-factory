@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { findThemeJson, loadThemeJson, resolveThemeJson, spacingScaleSlugs, wpKebabCase } from '../lib/theme-json.js';
@@ -93,9 +94,10 @@ describe( 'resolveThemeJson', () => {
 				'--wp--custom--breakpoint--md',
 				'--wp--custom--breakpoint--sm',
 				'--wp--custom--breakpoint--xl',
-				'--wp--custom--container--c-lg',
-				'--wp--custom--container--c-md',
-				'--wp--custom--container--c-sm',
+				'--wp--custom--container--lg',
+				'--wp--custom--container--md',
+				'--wp--custom--container--sm',
+				'--wp--custom--glow',
 				'--wp--custom--header-height',
 				'--wp--custom--line-height--body',
 				'--wp--custom--line-height--heading',
@@ -107,7 +109,7 @@ describe( 'resolveThemeJson', () => {
 
 	it( 'breakpoints and container sizes', () => {
 		assert.deepEqual( [ ...theme.breakpoints ], [ [ 'sm', '600px' ], [ 'md', '782px' ], [ 'lg', '992px' ], [ 'xl', '1280px' ] ] );
-		assert.deepEqual( [ ...theme.containers ], [ [ 'c-sm', '480px' ], [ 'c-md', '720px' ], [ 'c-lg', '960px' ] ] );
+		assert.deepEqual( [ ...theme.containers ], [ [ 'sm', '480px' ], [ 'md', '720px' ], [ 'lg', '960px' ] ] );
 	} );
 } );
 
@@ -117,5 +119,29 @@ describe( 'finding theme.json', () => {
 	it( 'the bundled core theme.json is version 3', () => {
 		const core = JSON.parse( fs.readFileSync( new URL( '../data/core-theme.json', import.meta.url ), 'utf8' ) );
 		assert.equal( core.version, 3 );
+	} );
+} );
+
+describe( 'style variations (styles/*.json)', () => {
+	const theme = loadThemeJson( path.join( THEME, 'theme.json' ) );
+
+	it( 'finds the variation files', () => assert.deepEqual( theme.variations.map( ( f ) => path.basename( f ) ), [ 'dark.json' ] ) );
+	it( 'a preset only a variation defines is known', () => assert.ok( theme.presets.has( '--wp--preset--color--night' ) ) );
+	it( 'a custom value only a variation defines is known', () => assert.ok( theme.custom.has( '--wp--custom--glow' ) ) );
+	it( 'a variation does not bring back core defaults the theme turned off', () => {
+		assert.ok( ! theme.presets.has( '--wp--preset--color--black' ) );
+		assert.ok( theme.defaultsOff.has( '--wp--preset--color--black' ) );
+	} );
+	it( 'breakpoints and container sizes still come from theme.json alone', () => {
+		assert.equal( theme.breakpoints.size, 4 );
+		assert.equal( theme.containers.size, 3 );
+	} );
+	it( 'a broken variation file is an error that names the file', () => {
+		const dir = fs.mkdtempSync( path.join( os.tmpdir(), 'factory-variation-' ) );
+		fs.mkdirSync( path.join( dir, 'styles' ) );
+		fs.writeFileSync( path.join( dir, 'theme.json' ), '{"version":3}' );
+		fs.writeFileSync( path.join( dir, 'styles', 'bad.json' ), '{ nope' );
+		assert.match( loadThemeJson( path.join( dir, 'theme.json' ) ).error, /could not read .*bad\.json/ );
+		fs.rmSync( dir, { recursive: true, force: true } );
 	} );
 } );

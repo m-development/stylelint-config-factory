@@ -24,6 +24,7 @@ describe( 'factory/known-preset', () => {
 		'core default left on (gradient)': 'a { background: var(--wp--preset--gradient--vivid-cyan-blue-to-vivid-purple); }',
 		'core default left on (aspect ratio)': 'a { aspect-ratio: var(--wp--preset--aspect-ratio--16-9); }',
 		'block-level preset': 'a { color: var(--wp--preset--color--button-only); }',
+		'preset from a style variation (styles/dark.json)': 'a { color: var(--wp--preset--color--night); box-shadow: var(--wp--custom--glow) currentcolor; }',
 		'with a fallback': 'a { color: var(--wp--preset--color--primary, currentColor); }',
 		'inside calc()': 'a { margin: calc(var(--wp--preset--spacing--40) * -1); }',
 		'other custom properties': 'a { color: var(--my-colour); width: var(--wp-admin-theme-color); }',
@@ -42,7 +43,7 @@ describe( 'factory/known-preset', () => {
 		'unknown custom value': [ 'a { height: var(--wp--custom--footer-height); }', /Unknown "--wp--custom--footer-height"/ ],
 		'custom key written in camelCase': [ 'a { line-height: var(--wp--custom--lineHeight--body); }', /--wp--custom--lineHeight--body/ ],
 		'inside a fallback': [ 'a { color: var(--x, var(--wp--preset--color--nope)); }', /--wp--preset--color--nope/ ],
-		'in an at-rule': [ '@container card (width >= var(--wp--custom--container--c-xl)) { a { top: 0; } }', /--wp--custom--container--c-xl/ ],
+		'in an at-rule': [ '@container card (width >= var(--wp--custom--container--xl)) { a { top: 0; } }', /--wp--custom--container--xl/ ],
 	};
 	for ( const [ name, [ code, expected ] ] of Object.entries( fail ) ) {
 		it( `fails: ${ name }`, async () => {
@@ -150,7 +151,7 @@ describe( 'factory/container-sizes', () => {
 	const check = ( code, options ) => lint( code, rules, options );
 
 	const pass = {
-		'named, range syntax, size from the set': '@container news (width >= 720px) /* c-md */ { a { top: 0; } }',
+		'named, range syntax, size from the set': '@container news (width >= 720px) /* md */ { a { top: 0; } }',
 		'every size in the set': '@container news (width >= 480px) { a { top: 0; } } @container news (width >= 960px) { a { top: 0; } }',
 		'min-width syntax': '@container news (min-width: 720px) { a { top: 0; } }',
 		'value first': '@container news (720px <= width) { a { top: 0; } }',
@@ -170,7 +171,7 @@ describe( 'factory/container-sizes', () => {
 		'unnamed': [ '@container (width >= 720px) { a { top: 0; } }', [ /Name the container/ ] ],
 		'unnamed, negated': [ '@container not (width >= 720px) { a { top: 0; } }', [ /Name the container/ ] ],
 		'unnamed style query': [ '@container style(--featured: true) { a { top: 0; } }', [ /Name the container/ ] ],
-		'width outside the set': [ '@container news (width >= 700px) { a { top: 0; } }', [ /Container width "700px" is not in settings\.custom\.container \(c-sm: 480px, c-md: 720px, c-lg: 960px\)/ ] ],
+		'width outside the set': [ '@container news (width >= 700px) { a { top: 0; } }', [ /Container width "700px" is not in settings\.custom\.container \(sm: 480px, md: 720px, lg: 960px\)/ ] ],
 		'min-width outside the set': [ '@container news (min-width: 640px) { a { top: 0; } }', [ /"640px"/ ] ],
 		'right number, wrong unit': [ '@container news (width >= 720em) { a { top: 0; } }', [ /"720em"/ ] ],
 		'one bad side of a range': [ '@container news (480px <= width < 900px) { a { top: 0; } }', [ /"900px"/ ] ],

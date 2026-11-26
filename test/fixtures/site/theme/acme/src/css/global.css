@@ -35,7 +35,7 @@ body {
 	font-size: var(--wp--preset--font-size--2-xl);
 }
 
-@container news (width >= 720px) /* c-md */ {
+@container news (width >= 720px) /* md */ {
 
 	.news-list__items {
 		grid-template-columns: repeat(2, 1fr);

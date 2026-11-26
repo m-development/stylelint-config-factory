@@ -74,7 +74,7 @@ export default {
 	},
 	overrides: [
 		{
-			// The file build-css.mjs writes from settings.custom.breakpoint: the one place raw widths belong.
+			// The file factory-css writes from settings.custom.breakpoint: the one place raw widths belong.
 			files: [ '**/custom-media.css' ],
 			rules: {
 				'media-feature-name-disallowed-list': null,

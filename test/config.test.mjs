@@ -4,7 +4,7 @@ import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import stylelint from 'stylelint';
 import config from '../index.js';
-import { customMediaCss } from '../tools/build-css.mjs';
+import { customMediaCss } from '../lib/build-css.js';
 import { ROOT, SITE, THEME, inTheme } from './helpers.mjs';
 
 const wordpressOnly = { extends: config.extends };
