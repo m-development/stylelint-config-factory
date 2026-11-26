@@ -13,11 +13,7 @@ It also ships `factory-css`, the command that builds a site's CSS. It holds only
 npm i -D "github:m-development/stylelint-config-factory#semver:^1.0.0" stylelint@^17
 ```
 
-Until 1.0.0 is tagged, that range matches nothing: install a release candidate by its tag instead.
-
-```
-npm i -D "github:m-development/stylelint-config-factory#v1.0.0-rc4" stylelint@^17
-```
+That installs the newest 1.x release. To pin one version, use its tag: `…#v1.0.0`.
 
 Needs Node 22+ and Stylelint 17 (the version `@wordpress/stylelint-config` 27 supports).
 
