@@ -16,7 +16,7 @@ npm i -D "github:m-development/stylelint-config-factory#semver:^1.0.0" stylelint
 Until 1.0.0 is tagged, that range matches nothing: install a release candidate by its tag instead.
 
 ```
-npm i -D "github:m-development/stylelint-config-factory#v1.0.0-rc2" stylelint@^17
+npm i -D "github:m-development/stylelint-config-factory#v1.0.0-rc3" stylelint@^17
 ```
 
 Needs Node 22+ and Stylelint 17 (the version `@wordpress/stylelint-config` 27 supports).
@@ -90,6 +90,8 @@ Both live in `settings.custom`, next to the rest of the tokens:
 - **`container`**: name → width, with the keys `sm`, `md`, `lg`, `xl` (use only what the site needs). Only the
   values are checked: CSS can't use a name in a container query, so you write the number and put the name in a
   comment.
+- **`settings.custom.container` is reserved for these sizes.** A theme that already keeps page widths there
+  (`container.wide`, `container.header`, …) moves them to another key, such as `settings.custom.width`.
 - **No digit runs in names or slugs: `xxl`, not `2xl`.** WordPress splits letters from digits when it writes
   custom properties, so a font size with the slug `2xl` becomes `--wp--preset--font-size--2-xl` and a breakpoint
   `2xl` becomes `--wp--custom--breakpoint--2-xl`, while the custom media name stays `--2xl`. One name written three
@@ -115,6 +117,23 @@ Both live in `settings.custom`, next to the rest of the tokens:
 	}
 }
 ```
+
+**A style that must not carry upward** has no raw `max-width` query either: negate the named breakpoint.
+`@media not (--lg)` compiles to `@media (width < 992px)`.
+
+```css
+.site-header__panel {
+
+	/* below lg the panel is a drop-down sheet */
+	@media not (--lg) {
+		display: none;
+	}
+}
+```
+
+**Blocks that live in the theme** keep their sources in `src/blocks/<block>/style.css`; the compiled file is
+`assets/build/blocks/<block>/style.css`, and block.json points at it:
+`"style": "file:../../assets/build/blocks/<block>/style.css"`.
 
 ## What it checks
 
@@ -164,6 +183,8 @@ Works out the custom properties WordPress generates from theme.json and reports 
 ```
 Unknown "--wp--preset--color--primery": theme.json does not generate it (did you mean "--wp--preset--color--primary"?)
 ```
+
+The hint appears only when a real name is one or two characters away.
 
 What it resolves:
 

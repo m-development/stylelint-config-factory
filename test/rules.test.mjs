@@ -67,6 +67,15 @@ describe( 'factory/known-preset', () => {
 		assert.match( warnings[ 0 ].text, /did you mean "--wp--preset--spacing--40"\?/ );
 	} );
 
+	it( 'no hint when nothing is close: a wrong name is not "corrected" to an unrelated one', async () => {
+		const [ warning ] = await check( 'a { color: var(--wp--preset--color--secondary); }' );
+		assert.ok( ! warning.text.includes( 'did you mean' ), warning.text );
+		const [ far ] = await check( 'a { color: var(--wp--preset--color--bass); }' );
+		assert.match( far.text, /did you mean "--wp--preset--color--base"/ );
+		const [ three ] = await check( 'a { color: var(--wp--preset--color--prmr); }' );
+		assert.ok( ! three.text.includes( 'did you mean' ), 'three edits away is not a hint' );
+	} );
+
 	it( 'reports every unknown name in a declaration', async () => {
 		const warnings = await check( 'a { padding: var(--wp--preset--spacing--1) var(--wp--preset--spacing--40) var(--wp--preset--spacing--2); }' );
 		assert.equal( warnings.length, 2 );
