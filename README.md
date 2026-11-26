@@ -16,7 +16,7 @@ npm i -D "github:m-development/stylelint-config-factory#semver:^1.0.0" stylelint
 Until 1.0.0 is tagged, that range matches nothing: install a release candidate by its tag instead.
 
 ```
-npm i -D "github:m-development/stylelint-config-factory#v1.0.0-rc3" stylelint@^17
+npm i -D "github:m-development/stylelint-config-factory#v1.0.0-rc4" stylelint@^17
 ```
 
 Needs Node 22+ and Stylelint 17 (the version `@wordpress/stylelint-config` 27 supports).
@@ -50,7 +50,8 @@ theme's:
       "rules": {
         "factory/known-preset": [ true, { "themeJson": "theme/acme/theme.json" } ],
         "factory/known-custom-media": [ true, { "themeJson": "theme/acme/theme.json" } ],
-        "factory/container-sizes": [ true, { "themeJson": "theme/acme/theme.json" } ]
+        "factory/container-sizes": [ true, { "themeJson": "theme/acme/theme.json" } ],
+        "factory/strict-spacing": [ true, { "themeJson": "theme/acme/theme.json", "severity": "warning" } ]
       }
     }
   ]
@@ -90,8 +91,9 @@ Both live in `settings.custom`, next to the rest of the tokens:
 - **`container`**: name → width, with the keys `sm`, `md`, `lg`, `xl` (use only what the site needs). Only the
   values are checked: CSS can't use a name in a container query, so you write the number and put the name in a
   comment.
-- **`settings.custom.container` is reserved for these sizes.** A theme that already keeps page widths there
-  (`container.wide`, `container.header`, …) moves them to another key, such as `settings.custom.width`.
+- **`settings.custom.container` is only for container-query sizes. Page widths go in `settings.custom.width`.**
+  A theme that already keeps page widths under `container` (`container.wide`, `container.header`, …) moves them:
+  `--wp--custom--container--wide` becomes `--wp--custom--width--wide`.
 - **No digit runs in names or slugs: `xxl`, not `2xl`.** WordPress splits letters from digits when it writes
   custom properties, so a font size with the slug `2xl` becomes `--wp--preset--font-size--2-xl` and a breakpoint
   `2xl` becomes `--wp--custom--breakpoint--2-xl`, while the custom media name stays `--2xl`. One name written three
@@ -118,8 +120,9 @@ Both live in `settings.custom`, next to the rest of the tokens:
 }
 ```
 
-**A style that must not carry upward** has no raw `max-width` query either: negate the named breakpoint.
-`@media not (--lg)` compiles to `@media (width < 992px)`.
+**For a style that mustn't carry upward, use `@media not (--lg)`.** Raw `max-width` queries are not allowed, and
+no second set of "below" names is needed: negating the named breakpoint compiles to `@media (width < 992px)`.
+Say in a comment why the style stops there.
 
 ```css
 .site-header__panel {
@@ -146,15 +149,19 @@ Both live in `settings.custom`, next to the rest of the tokens:
 | `factory/container-sizes` | Unnamed `@container`; a width that isn't in `settings.custom.container` | error |
 | `color-no-hex`, `color-named: never` | Raw colours | error |
 | `scale-unlimited/declaration-strict-value` | Raw values for `*color`, `font-family`, `font-size` | error |
-| `factory/strict-spacing` | Raw values for `gap`, `margin`, `padding` (`0` and `auto` allowed) | warning |
+| `factory/strict-custom-properties` | The same raw colours and font sizes stored in a local custom property (`--x: #fff`) | error |
+| `factory/strict-spacing` | A raw `gap`, `margin` or `padding` value that an existing spacing preset covers | warning |
 
 Not linted at all: `prototype/**`, `assets/build/**` and `node_modules/**`, anywhere in the project.
 
-Two changes to the WordPress config:
+Three changes to the WordPress config:
 
 - **Class names may be BEM.** `@wordpress/stylelint-config` allows only hyphens (`news-list`) and rejects
   `news-list__items`. This config also accepts `block__element`, `block--modifier` and `block__element--modifier`.
 - **`@custom-media` is a known at-rule.**
+- **`no-descending-specificity` is off.** With nesting it compares selectors from unrelated components
+  (`.menu a` against `.social a:hover`). On the three validation themes it raised two false positives and nothing
+  real.
 
 A value passes the "raw value" rules when it is a CSS-wide keyword (`inherit`, `unset`, …), `currentcolor` /
 `transparent` for colours, or anything built from a custom property: `var(--wp--preset--color--primary)`,
@@ -235,12 +242,40 @@ Container width "721px" is not in settings.custom.container (sm: 480px, md: 720p
 
 ### factory/strict-spacing
 
-`gap`, `row-gap`, `column-gap`, `margin*` and `padding*` take `0`, `auto`, a keyword, or a value built from a custom
-property. Anything else is a warning.
+A raw px or rem value in `gap`, `row-gap`, `column-gap`, `margin*` or `padding*` is a warning only when one of the
+site's spacing presets is the same size to within a pixel, and the message names it:
+
+```
+Raw spacing "24px" in "padding": a preset covers it, use var(--wp--preset--spacing--50) (1.5rem)
+```
+
+Every other raw spacing value passes: design-led pages have dozens of one-off offsets, and a warning on each one
+teaches people to stop reading warnings. Sizes are compared in px with 1rem as 16px. Presets without a fixed size
+(`clamp()`, `calc()`), negative values, `em`, `%` and viewport units are not compared.
+
+### factory/strict-custom-properties
+
+Applies the colour and font-size checks to local custom properties (every `--name` that isn't `--wp--…`), so a raw
+value can't be hidden behind an alias:
+
+```
+Raw colour "#fff" in "--card-bg": use a colour preset, var(--wp--preset--color--...)
+Raw font size "1.6rem" in "--fs-title": use a font-size preset, var(--wp--preset--font-size--...)
+```
+
+- **Colours** are recognised by value, anywhere in it: hex, `rgb()`, `hsl()`, `oklch()` and the other colour
+  functions, or a named colour on its own. `--shadow: 0 3px 40px rgb(0 0 0 / 0.15)` fails.
+- **Font sizes** can't be told from other lengths by value, so a property counts as a font size when its name says
+  so (`--fs-title`, `--title-font-size`, `--text-size-lg`) or when `font-size` or `font` uses it in the same file.
+  A raw length under another name, used as a font size from a different file, is not caught.
+- **Derived values pass**: anything built from another custom property, such as `calc(var(--u) * 3.125)`,
+  `var(--wp--preset--color--base)` or `rgb(from var(--wp--preset--color--primary) r g b / 50%)`.
+- Other raw values in custom properties (`--gutter: 20px`, `--speed: 200ms`) are left alone.
 
 ### Options
 
-The three theme.json rules take one option, `themeJson`: the path to the theme.json to check against, relative to
+The four rules that read theme.json (`known-preset`, `known-custom-media`, `container-sizes`, `strict-spacing`)
+take one option, `themeJson`: the path to the theme.json to check against, relative to
 the folder Stylelint runs from. Without it, each CSS file uses the nearest `theme.json` above it. If none is found,
 the rule reports that once per file rather than passing.
 

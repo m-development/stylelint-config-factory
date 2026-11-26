@@ -4,7 +4,7 @@
 	background-color: red;
 	border-color: var(--wp--preset--color--primery);
 	font-size: 1rem;
-	padding: 12px var(--wp--preset--spacing--40);
+	padding: 16px var(--wp--preset--spacing--40);
 }
 
 @media (min-width: 992px) {

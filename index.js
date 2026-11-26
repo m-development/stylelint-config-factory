@@ -58,7 +58,14 @@ export default {
 				disableFix: true,
 			},
 		],
+		// The same for local custom properties: --x: #fff and --title-size: 1.6rem are raw values too.
+		'factory/strict-custom-properties': true,
+		// Spacing: only a raw value that an existing preset already covers is reported.
 		'factory/strict-spacing': [ true, { severity: 'warning' } ],
+
+		// Compares selectors from unrelated components once nesting is involved: two false positives and no real
+		// finding on the three validation themes.
+		'no-descending-specificity': null,
 
 		// @custom-media is compiled away by Lightning CSS.
 		'at-rule-no-unknown': [ true, { ignoreAtRules: [ 'custom-media' ] } ],

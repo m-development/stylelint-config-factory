@@ -125,9 +125,31 @@ describe( 'raw values where a preset exists', () => {
 		it( `allowed: ${ code }`, async () => assert.equal( summary( await lintCode( code ) ), '' ) );
 	}
 
-	it( 'raw spacing is a warning, not an error', async () => {
-		const warnings = await lintCode( 'a { padding: 12px 0; }' );
+	it( 'raw spacing that a preset covers is a warning, not an error', async () => {
+		const warnings = await lintCode( 'a { padding: 16px 0; }' );
 		assert.deepEqual( warnings.map( ( w ) => [ w.rule, w.severity ] ), [ [ 'factory/strict-spacing', 'warning' ] ] );
+	} );
+
+	it( 'raw spacing that no preset covers passes', async () => assert.equal( summary( await lintCode( 'a { padding: 12px 0; }' ) ), '' ) );
+
+	it( 'a raw colour in a local custom property is an error', async () => {
+		const warnings = await lintCode( ':root { --card-bg: rgb(0 0 0 / 50%); }' );
+		assert.deepEqual( warnings.map( ( w ) => [ w.rule, w.severity ] ), [ [ 'factory/strict-custom-properties', 'error' ] ] );
+	} );
+
+	it( 'a hex in a local custom property is reported by both colour rules', async () =>
+		assert.deepEqual( rulesOf( await lintCode( ':root { --card-bg: #fff; }' ) ), [ 'color-no-hex', 'factory/strict-custom-properties' ] ) );
+
+	it( 'a raw font size in a local custom property is an error', async () =>
+		assert.deepEqual( rulesOf( await lintCode( ':root { --fs-title: 1.6rem; }' ) ), [ 'factory/strict-custom-properties' ] ) );
+
+	it( 'a derived value in a local custom property passes', async () =>
+		assert.equal( summary( await lintCode( ':root { --header-height: calc(var(--u) * 3.125); }' ) ), '' ) );
+
+	it( 'no-descending-specificity is off: unrelated nested selectors are not compared', async () => {
+		const code = '.menu {\n\n\t& .is-current a {\n\t\ttop: 0;\n\t}\n}\n\n.social {\n\n\t& a {\n\t\ttop: 1px;\n\t}\n}\n';
+		assert.equal( summary( await lintCode( code ) ), '' );
+		assert.deepEqual( rulesOf( await lintCode( code, { using: wordpressOnly } ) ), [ 'no-descending-specificity' ] );
 	} );
 } );
 

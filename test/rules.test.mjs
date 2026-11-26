@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
@@ -218,40 +219,154 @@ describe( 'factory/container-sizes', () => {
 	} );
 } );
 
+/* The fixture's spacing presets: 30 = 0.67rem (10.72px), 40 = 1rem, 50 = 1.5rem, 60 = 2.25rem, 70 = 3.38rem,
+ * and "gutter", a clamp() that has no single size. Core's defaults are off. */
 describe( 'factory/strict-spacing', () => {
 	const rules = { 'factory/strict-spacing': true };
-	const check = ( code ) => lint( code, rules );
+	const check = ( code, options ) => lint( code, rules, options );
 
 	const pass = [
 		'a { margin: 0; }',
 		'a { margin: 0 auto; }',
-		'a { padding: 0px; }',
 		'a { gap: var(--wp--preset--spacing--40); }',
-		'a { padding: var(--wp--preset--spacing--30) var(--wp--preset--spacing--gutter); }',
 		'a { margin-block-start: calc(var(--wp--preset--spacing--40) * -1); }',
 		'a { margin-inline: auto; padding: inherit; row-gap: normal; }',
-		'a { margin: 0 !important; }',
-		'a { width: 12px; top: 3px; border-width: 1px; }',
+		// raw values no preset covers
+		'a { margin: 12.5px; }',
+		'a { padding: 2rem 0.5rem; }',
+		'a { gap: 20px; }',
+		'a { padding: 18px 14px 13px; }',
+		'a { column-gap: 58px; }',
+		'a { padding: calc(1rem + 2px); }',
+		// units that are not a fixed size
+		'a { padding: 1em 5%; margin: 2vw; }',
+		// negative values and other properties are not checked
+		'a { margin-top: -16px; }',
+		'a { width: 16px; top: 24px; border-width: 1px; }',
 	];
 	for ( const code of pass ) {
 		it( `passes: ${ code }`, async () => assert.deepEqual( texts( await check( code ) ), [] ) );
 	}
 
 	const fail = {
-		'a { margin: 12px; }': 1,
-		'a { padding: 1rem 2rem; }': 2,
-		'a { gap: 1.5rem; }': 1,
-		'a { column-gap: 8px; }': 1,
-		'a { padding-inline-start: 2em; }': 1,
-		'a { margin: 0 auto 24px; }': 1,
-		'a { padding: calc(1rem + 2px); }': 1,
-		'a { margin-top: -1px; }': 1,
+		'a { margin: 16px; }': [ /Raw spacing "16px" in "margin": a preset covers it, use var\(--wp--preset--spacing--40\) \(1rem\)/ ],
+		'a { padding: 1rem; }': [ /Raw spacing "1rem" in "padding": a preset covers it, use var\(--wp--preset--spacing--40\)$/ ],
+		'a { gap: 1.5rem; }': [ /use var\(--wp--preset--spacing--50\)/ ],
+		'a { row-gap: 24px; }': [ /use var\(--wp--preset--spacing--50\) \(1\.5rem\)/ ],
+		'a { padding-inline-start: 36px; }': [ /use var\(--wp--preset--spacing--60\) \(2\.25rem\)/ ],
+		'a { margin: 0 auto 24px; }': [ /"24px"/ ],
+		'a { padding: 1rem 24px 3px 36px; }': [ /"1rem"/, /"24px"/, /"36px"/ ],
+		'a { margin-bottom: 1rem !important; }': [ /"1rem"/ ],
 	};
-	for ( const [ code, count ] of Object.entries( fail ) ) {
+	for ( const [ code, expected ] of Object.entries( fail ) ) {
 		it( `fails: ${ code }`, async () => {
 			const warnings = await check( code );
-			assert.equal( warnings.length, count );
-			assert.equal( warnings[ 0 ].rule, 'factory/strict-spacing' );
+			assert.equal( warnings.length, expected.length, texts( warnings ).join( ' | ' ) );
+			expected.forEach( ( pattern, i ) => {
+				assert.equal( warnings[ i ].rule, 'factory/strict-spacing' );
+				assert.match( warnings[ i ].text.replace( ' (factory/strict-spacing)', '' ), pattern );
+			} );
 		} );
 	}
+
+	it( 'within a pixel of a preset counts: 15px, 17px and 0.95rem are "1rem"; 14.9px and 17.1px are not', async () => {
+		for ( const value of [ '15px', '17px', '0.95rem', '1.0625rem' ] ) {
+			const warnings = await check( `a { margin: ${ value }; }` );
+			assert.equal( warnings.length, 1, value );
+			assert.match( warnings[ 0 ].text, /--wp--preset--spacing--40/ );
+		}
+		for ( const value of [ '14.9px', '17.1px', '0.9rem' ] ) {
+			assert.equal( ( await check( `a { margin: ${ value }; }` ) ).length, 0, value );
+		}
+	} );
+
+	it( 'names the nearest preset when two are within a pixel', async () => {
+		const theme = path.join( os.tmpdir(), `factory-spacing-${ process.pid }` );
+		fs.mkdirSync( theme, { recursive: true } );
+		fs.writeFileSync( path.join( theme, 'theme.json' ), JSON.stringify( { version: 3, settings: { spacing: { defaultSpacingSizes: false, spacingSizes: [ { slug: 'a', size: '4px' }, { slug: 'b', size: '5.5px' } ] } } } ) );
+		const warnings = await check( 'a { margin: 5px; }', { file: path.join( theme, 'a.css' ) } );
+		fs.rmSync( theme, { recursive: true, force: true } );
+		assert.equal( warnings.length, 1 );
+		assert.match( warnings[ 0 ].text, /--wp--preset--spacing--b/ );
+	} );
+
+	it( 'core default spacing counts while the theme leaves it on', async () => {
+		const theme = path.join( os.tmpdir(), `factory-spacing-core-${ process.pid }` );
+		fs.mkdirSync( theme, { recursive: true } );
+		fs.writeFileSync( path.join( theme, 'theme.json' ), JSON.stringify( { version: 3 } ) );
+		const warnings = await check( 'a { margin: 1.5rem; padding: 13px; }', { file: path.join( theme, 'a.css' ) } );
+		fs.rmSync( theme, { recursive: true, force: true } );
+		assert.equal( warnings.length, 1 );
+		assert.match( warnings[ 0 ].text, /--wp--preset--spacing--50/ );
+	} );
+
+	it( 'a theme whose presets have no fixed size (calc, clamp) reports nothing', async () => {
+		const theme = path.join( os.tmpdir(), `factory-spacing-calc-${ process.pid }` );
+		fs.mkdirSync( theme, { recursive: true } );
+		fs.writeFileSync( path.join( theme, 'theme.json' ), JSON.stringify( { version: 3, settings: { spacing: { defaultSpacingSizes: false, spacingSizes: [ { slug: 'md', size: 'calc(var(--wp--custom--u) * 1.25)' } ] } } } ) );
+		const warnings = await check( 'a { margin: 20px; padding: 1.25rem; }', { file: path.join( theme, 'a.css' ) } );
+		fs.rmSync( theme, { recursive: true, force: true } );
+		assert.equal( warnings.length, 0 );
+	} );
+
+	it( 'no theme.json: one clear message', async () => {
+		const warnings = await check( 'a { margin: 16px; }', { file: outsideAnyTheme } );
+		assert.match( warnings[ 0 ].text, /Cannot check spacing: no theme\.json found above/ );
+	} );
+} );
+
+describe( 'factory/strict-custom-properties', () => {
+	const rules = { 'factory/strict-custom-properties': true };
+	const check = ( code ) => lint( code, rules );
+
+	const pass = {
+		'a preset': ':root { --card-bg: var(--wp--preset--color--base); }',
+		'a derived length': ':root { --header-height: calc(var(--u) * 3.125); }',
+		'a derived colour': ':root { --tint: color-mix(in srgb, var(--wp--preset--color--primary) 60%, transparent); }',
+		'a relative colour from a preset': ':root { --veil: rgb(from var(--wp--preset--color--primary) r g b / 50%); }',
+		'a font size from a preset': ':root { --fs-title: var(--wp--preset--font-size--lg); }',
+		'a font size derived from a preset': ':root { --fs-title: calc(var(--wp--preset--font-size--lg) * 1.2); }',
+		'keywords': ':root { --card-bg: transparent; --ink: currentcolor; --fs-title: inherit; }',
+		'a raw length that is not a font size': ':root { --gutter: 20px; --header-height: 72px; --ratio: 1.5; }',
+		'numbers, strings, urls and other values': ':root { --columns: 3; --icon: url(img/a.svg#red); --label: "red"; --ease: cubic-bezier(0.2, 0, 0, 1); --speed: 200ms; }',
+		'a word that merely contains a colour name': ':root { --mode: reduced; --tone: redder; }',
+		'--wp-- properties are not local': 'body { --wp--custom--type--base: 1.25; --wp--preset--font-size--sm: 1.125rem; }',
+		'a size property used only for spacing': ':root { --pad: 1.2rem; } a { padding: var(--pad); }',
+	};
+	for ( const [ name, code ] of Object.entries( pass ) ) {
+		it( `passes: ${ name }`, async () => assert.deepEqual( texts( await check( code ) ), [] ) );
+	}
+
+	const fail = {
+		'hex colour': [ ':root { --x: #fff; }', /Raw colour "#fff" in "--x"/ ],
+		'long hex with alpha': [ ':root { --x: #2f6f5e80; }', /Raw colour "#2f6f5e80"/ ],
+		'rgb()': [ ':root { --veil: rgb(0 0 0 / 0.75); }', /Raw colour "rgb\(0 0 0 \/ 0\.75\)" in "--veil"/ ],
+		'rgba() with commas': [ ':root { --veil: rgba(0, 0, 0, 0.15); }', /Raw colour "rgba\(0, 0, 0, 0\.15\)"/ ],
+		'hsl()': [ ':root { --x: hsl(200 50% 40%); }', /Raw colour "hsl\(200 50% 40%\)"/ ],
+		'oklch()': [ ':root { --x: oklch(60% 0.15 50); }', /Raw colour "oklch/ ],
+		'named colour': [ ':root { --x: red; }', /Raw colour "red" in "--x"/ ],
+		'named colour, any case': [ ':root { --x: RebeccaPurple; }', /Raw colour "RebeccaPurple"/ ],
+		'a colour inside a longer value': [ ':root { --shadow: 0 3px 40px rgb(0 0 0 / 0.15); }', /Raw colour "rgb\(0 0 0 \/ 0\.15\)" in "--shadow"/ ],
+		'a hex inside a gradient': [ ':root { --fade: linear-gradient(to right, #000, transparent); }', /Raw colour "#000"/ ],
+		'in a nested rule and a media query': [ '.card { @media (--lg) { --card-bg: #f5f5f5; } }', /Raw colour "#f5f5f5" in "--card-bg"/ ],
+		'font size by name (fs)': [ ':root { --pccc-fs-title: 1.6rem; }', /Raw font size "1\.6rem" in "--pccc-fs-title"/ ],
+		'font size by name (font-size)': [ ':root { --title-font-size: 28px; }', /Raw font size "28px"/ ],
+		'font size by name, raw clamp()': [ ':root { --fs-display: clamp(2rem, 1rem + 4vw, 4rem); }', /Raw font size "clamp/ ],
+		'font size by use': [ ':root { --big: 2.6rem; } h1 { font-size: var(--big); }', /Raw font size "2\.6rem" in "--big"/ ],
+		'font size by use in the font shorthand': [ ':root { --big: 2.6rem; } h1 { font: 700 var(--big)/1.2 serif; }', /Raw font size "2\.6rem" in "--big"/ ],
+	};
+	for ( const [ name, [ code, expected ] ] of Object.entries( fail ) ) {
+		it( `fails: ${ name }`, async () => {
+			const warnings = await check( code );
+			assert.equal( warnings.length, 1, texts( warnings ).join( ' | ' ) );
+			assert.equal( warnings[ 0 ].rule, 'factory/strict-custom-properties' );
+			assert.equal( warnings[ 0 ].severity, 'error' );
+			assert.match( warnings[ 0 ].text, expected );
+		} );
+	}
+
+	it( 'typo-sized check: one error per bad declaration, good ones beside it pass', async () => {
+		const warnings = await check( ':root {\n\t--a: var(--wp--preset--color--base);\n\t--b: #fff;\n\t--c: calc(var(--u) * 2);\n\t--fs-d: 1rem;\n}' );
+		assert.deepEqual( warnings.map( ( w ) => w.line ), [ 3, 5 ] );
+	} );
 } );

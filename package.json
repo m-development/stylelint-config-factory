@@ -1,6 +1,6 @@
 {
   "name": "stylelint-config-factory",
-  "version": "1.0.0-rc3",
+  "version": "1.0.0-rc4",
   "description": "Site Factory Stylelint config: WordPress conventions plus rules that check CSS against the site's theme.json (presets, breakpoints, container sizes).",
   "type": "module",
   "main": "index.js",
